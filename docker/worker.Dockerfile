@@ -20,7 +20,7 @@ RUN python3 -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 WORKDIR /app
 COPY packages/engine /app/packages/engine
-RUN pip install --no-cache-dir "/app/packages/engine[stt-local]" resvg-py \
+RUN pip install --no-cache-dir "/app/packages/engine[stt-local,stt-elevenlabs]" resvg-py \
  && bash /app/packages/engine/scripts/fetch_assets.sh /opt/autoedit-assets
 ENV AUTOEDIT_ASSETS=/opt/autoedit-assets
 COPY --from=sdcpp /usr/local/bin/sd-cli /usr/local/bin/sd-cli

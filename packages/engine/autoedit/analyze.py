@@ -17,6 +17,20 @@ def analyze(video, out_dir, stt="local", track_hz=4, keyframe_every=1.0, log=pri
     pauses, thr = media.find_pauses(audio)
     log(f"  audio: {len(pauses)} pauses")
 
+    # speech first: a refused key or a lost connection then shows up in seconds, not after the whole vision pass
+    transcript, engine = [], stt
+    regions = stt_mod.speech_regions(audio) if info.get("has_audio") else []
+    spoken = round(sum(b - a for a, b in regions), 2)
+    if stt and spoken >= 0.4:
+        tr = stt_mod.get(stt)
+        engine = tr.name
+        transcript = tr.transcribe(audio)
+        if tr.invents:
+            transcript = stt_mod.keep_spoken(transcript, regions)
+        log(f"  speech: {len(transcript)} segments via {tr.name}")
+    else:
+        log(f"  speech: 0 segments (no speech detected{'' if info.get('has_audio') else ', no sound track'})")
+
     # person track + keyframes in one decode pass
     seg = Segmenter(W, H)
     track, keyframes, bg_scores = [], [], []
@@ -53,16 +67,6 @@ def analyze(video, out_dir, stt="local", track_hz=4, keyframe_every=1.0, log=pri
     static_score = float(np.percentile(bg_scores, 90)) if bg_scores else None
     log(f"  vision: {len(track)} track samples, {len(keyframes)} keyframes, camera score {static_score}")
 
-    transcript = []
-    regions = stt_mod.speech_regions(audio) if info.get("has_audio") else []
-    spoken = round(sum(b - a for a, b in regions), 2)
-    if stt and spoken >= 0.4:
-        tr = stt_mod.get(stt)
-        transcript = stt_mod.keep_spoken(tr.transcribe(audio), regions)
-        log(f"  speech: {len(transcript)} segments via {tr.name}")
-    else:
-        log(f"  speech: 0 segments (no speech detected{'' if info.get('has_audio') else ', no sound track'})")
-
     # distance labels help the director pick zoom / effects
     for r in track:
         hw = r.get("head_w")
@@ -71,7 +75,7 @@ def analyze(video, out_dir, stt="local", track_hz=4, keyframe_every=1.0, log=pri
     A = {
         "video": os.path.abspath(video),
         "info": info,
-        "transcript": {"confirmed": False, "engine": stt, "segments": transcript},
+        "transcript": {"confirmed": False, "engine": engine, "segments": transcript},
         "pauses": pauses,
         "speech": {"has_audio": bool(info.get("has_audio")), "seconds": spoken, "regions": regions},
         "camera": {"static": static_score is not None and static_score < 12, "score": static_score},

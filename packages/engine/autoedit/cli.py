@@ -1,5 +1,5 @@
 """Command line:
-  autoedit analyze VIDEO [-o DIR] [--stt local|none]
+  autoedit analyze VIDEO [-o DIR] [--stt local|elevenlabs|none]     (exit code 3 + "stt-error: CODE | detail" when speech-to-text fails)
   autoedit validate PLAN [--fix]
   autoedit render PLAN [-j WORKERS] [--skip-validate]
   autoedit qc OUTPUT PLAN [-o sheet.jpg]
@@ -22,8 +22,13 @@ def _print_report(rep):
 
 def cmd_analyze(a):
     from .analyze import analyze
+    from .stt import SttError
     out = a.out or os.path.splitext(a.video)[0] + "_analysis"
-    analyze(a.video, out, stt=None if a.stt == "none" else a.stt)
+    try:
+        analyze(a.video, out, stt=None if a.stt == "none" else a.stt)
+    except SttError as e:
+        print(f"stt-error: {e.code} | " + " ".join(e.detail.split()), file=sys.stderr)
+        sys.exit(3)
     print(out)
 
 

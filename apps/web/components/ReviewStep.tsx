@@ -7,6 +7,12 @@ import { clock } from "@/lib/format";
 import { OptionPicker } from "./OptionPicker";
 import { BriefFields } from "./BriefFields";
 
+/** «elevenlabs:scribe_v3» → «ElevenLabs»، «local:whisper-small» → «Whisper محلی (small)» */
+function engineName(engine: string): string {
+  const [who, model] = engine.split(":");
+  return who === "elevenlabs" ? "ElevenLabs" : `Whisper محلی (${(model ?? "whisper-small").replace("whisper-", "")})`;
+}
+
 /**
  * Everything the director needs before it starts: the transcript (fixed by the creator), the point of view,
  * a description when nobody speaks, and the options that must appear in the reel.
@@ -24,6 +30,7 @@ export function ReviewStep({ videoId, segments, engine, initial, onConfirmed }: 
   const [state, setState] = useState<"idle" | "saving" | "saved" | "confirming">("idle");
   const [error, setError] = useState<string | null>(null);
   const spoken = texts.some((t) => t.trim());
+  const weak = engine === "local" || engine.endsWith("whisper-small");
   const needsDescription = !spoken && !description.trim();
 
   const edit = (i: number, v: string) => { const t = [...texts]; t[i] = v; setTexts(t); setDirty(new Set(dirty).add(i)); setState("idle"); };
@@ -45,6 +52,14 @@ export function ReviewStep({ videoId, segments, engine, initial, onConfirmed }: 
     catch (e) { setError((e as Error).message); setState("idle"); }
   };
 
+  /** Runs speech-to-text again (e.g. after the engine was changed in .env). The page follows the new status by itself. */
+  const relisten = async () => {
+    if (!window.confirm("متن فعلی و اصلاح‌هات پاک می‌شه و متن دوباره از روی صدا نوشته می‌شه. ادامه بدیم؟")) return;
+    setError(null);
+    try { await api(`/api/videos/${videoId}/reanalyze`, { method: "POST", json: {} }); onConfirmed(); }
+    catch (e) { setError((e as Error).message); }
+  };
+
   return (
     <div className="flex flex-col gap-10">
       <section aria-labelledby="tr-title">
@@ -53,7 +68,14 @@ export function ReviewStep({ videoId, segments, engine, initial, onConfirmed }: 
           <>
             <p className="mt-1 max-w-[62ch] text-ink-soft">
               زیرنویس‌ها و گرافیک‌ها از روی همین متن ساخته می‌شن. هر کلمه‌ای که اشتباه شنیده شده رو درست کن.
-              {engine.includes("local") && " (تشخیص گفتار فعلی مدل محلیه و برای فارسی دقت پایینی داره.)"}
+              {weak && " (تشخیص گفتار فعلی مدل کوچک محلیه و برای فارسی دقت پایینی داره.)"}
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-faint">
+              <span>متن از: <bdi>{engineName(engine)}</bdi></span>
+              <button type="button" onClick={relisten} disabled={state === "confirming"}
+                className="font-bold underline-offset-4 hover:text-ink hover:underline disabled:opacity-50">
+                دوباره از روی صدا متن بگیر
+              </button>
             </p>
             <ol className="mt-5 flex flex-col gap-3">
               {segments.map((s, i) => (
