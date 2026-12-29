@@ -1,5 +1,6 @@
 """Command line:
-  autoedit analyze VIDEO [-o DIR] [--stt local|elevenlabs|none]     (exit code 3 + "stt-error: CODE | detail" when speech-to-text fails)
+  autoedit analyze VIDEO [-o DIR] [--no-stt]        (exit code 3 + "stt-error: CODE | detail" when speech-to-text fails)
+  autoedit fetch-stt-model                          (downloads and converts the speech model once)
   autoedit validate PLAN [--fix]
   autoedit render PLAN [-j WORKERS] [--skip-validate]
   autoedit qc OUTPUT PLAN [-o sheet.jpg]
@@ -25,7 +26,7 @@ def cmd_analyze(a):
     from .stt import SttError
     out = a.out or os.path.splitext(a.video)[0] + "_analysis"
     try:
-        analyze(a.video, out, stt=None if a.stt == "none" else a.stt)
+        analyze(a.video, out, stt=not a.no_stt)
     except SttError as e:
         print(f"stt-error: {e.code} | " + " ".join(e.detail.split()), file=sys.stderr)
         sys.exit(3)
@@ -109,6 +110,14 @@ def cmd_gen_prompt(a):
     print(json.dumps({"prompt": prompt, "unknown": unknown}, ensure_ascii=False))
 
 
+def cmd_fetch_stt_model(a):
+    from .taraneh import ensure_model
+    try:
+        print("speech model ready:", ensure_model())
+    except (OSError, ValueError) as e:
+        sys.exit(f"{type(e).__name__}: {e}")
+
+
 def cmd_fetch_model(a):
     from .imagegen import fetch_model
     fetch_model(a.dest, a.url)
@@ -117,7 +126,7 @@ def cmd_fetch_model(a):
 def main():
     p = argparse.ArgumentParser(prog="autoedit", description="Automatic short-form video editor")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("analyze"); s.add_argument("video"); s.add_argument("-o", "--out"); s.add_argument("--stt", default="local")
+    s = sub.add_parser("analyze"); s.add_argument("video"); s.add_argument("-o", "--out"); s.add_argument("--no-stt", action="store_true")
     s.set_defaults(fn=cmd_analyze)
     s = sub.add_parser("validate"); s.add_argument("plan"); s.add_argument("--fix", action="store_true"); s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_validate)
@@ -131,6 +140,7 @@ def main():
     s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_gen)
     s = sub.add_parser("gen-status"); s.set_defaults(fn=cmd_gen_status)
     s = sub.add_parser("gen-prompt"); s.add_argument("text"); s.add_argument("--style", default="photo"); s.set_defaults(fn=cmd_gen_prompt)
+    s = sub.add_parser("fetch-stt-model"); s.set_defaults(fn=cmd_fetch_stt_model)
     s = sub.add_parser("fetch-model"); s.add_argument("--dest"); s.add_argument("--url"); s.set_defaults(fn=cmd_fetch_model)
     a = p.parse_args()
     a.fn(a)

@@ -7,7 +7,7 @@ from . import media, stt as stt_mod
 from .matting import Segmenter, head_info
 
 
-def analyze(video, out_dir, stt="local", track_hz=4, keyframe_every=1.0, log=print):
+def analyze(video, out_dir, stt=True, track_hz=4, keyframe_every=1.0, log=print):
     t0 = time.time()
     os.makedirs(os.path.join(out_dir, "keyframes"), exist_ok=True)
     info = media.probe(video)
@@ -17,17 +17,13 @@ def analyze(video, out_dir, stt="local", track_hz=4, keyframe_every=1.0, log=pri
     pauses, thr = media.find_pauses(audio)
     log(f"  audio: {len(pauses)} pauses")
 
-    # speech first: a refused key or a lost connection then shows up in seconds, not after the whole vision pass
-    transcript, engine = [], stt
+    # speech first: a problem with the speech model then shows up before the long vision pass
+    transcript = []
     regions = stt_mod.speech_regions(audio) if info.get("has_audio") else []
     spoken = round(sum(b - a for a, b in regions), 2)
     if stt and spoken >= 0.4:
-        tr = stt_mod.get(stt)
-        engine = tr.name
-        transcript = tr.transcribe(audio)
-        if tr.invents:
-            transcript = stt_mod.keep_spoken(transcript, regions)
-        log(f"  speech: {len(transcript)} segments via {tr.name}")
+        transcript = stt_mod.Transcriber(log).transcribe(audio, regions)
+        log(f"  speech: {len(transcript)} segments")
     else:
         log(f"  speech: 0 segments (no speech detected{'' if info.get('has_audio') else ', no sound track'})")
 
@@ -75,7 +71,7 @@ def analyze(video, out_dir, stt="local", track_hz=4, keyframe_every=1.0, log=pri
     A = {
         "video": os.path.abspath(video),
         "info": info,
-        "transcript": {"confirmed": False, "engine": engine, "segments": transcript},
+        "transcript": {"confirmed": False, "engine": stt_mod.Transcriber.name, "segments": transcript},
         "pauses": pauses,
         "speech": {"has_audio": bool(info.get("has_audio")), "seconds": spoken, "regions": regions},
         "camera": {"static": static_score is not None and static_score < 12, "score": static_score},

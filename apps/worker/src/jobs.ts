@@ -8,7 +8,6 @@ import { setupImagegen } from "./imagegen.ts";
 
 const STORAGE = path.resolve(process.env.STORAGE_DIR ?? path.resolve(import.meta.dirname, "../../../storage"));
 const MAX_SECONDS = Number(process.env.MAX_VIDEO_SECONDS ?? 120);
-const STT = process.env.STT ?? "local";
 const abs = (rel: string) => path.join(STORAGE, rel);
 const vdir = (id: string) => path.join("videos", id);
 
@@ -16,16 +15,7 @@ class UserError extends Error {}
 
 /** What to tell the creator when speech-to-text fails (codes come from autoedit/stt.py). */
 const STT_ERRORS: Record<string, string> = {
-  no_key: "کلید ElevenLabs تنظیم نشده. مقدار ELEVENLABS_API_KEY رو در فایل .env بذار و برنامه رو دوباره بالا بیار.",
-  bad_key: "ElevenLabs این کلید رو قبول نکرد. کلید و دسترسی Speech to Text اون رو در حساب ElevenLabs چک کن.",
-  quota: "اعتبار حساب ElevenLabs تموم شده.",
-  region: "ElevenLabs به این اتصال سرویس نمی‌ده. این سرویس در بعضی کشورها، از جمله ایران، ارائه نمی‌شه.",
-  busy: "ElevenLabs الان شلوغه یا درخواست‌ها زیاد بوده. چند دقیقه‌ی دیگه دوباره امتحان کن.",
-  server: "سرور ElevenLabs جواب نداد. چند دقیقه‌ی دیگه دوباره امتحان کن.",
-  network: "ارتباط با ElevenLabs برقرار نشد. اینترنت رو چک کن.",
-  refused: "ElevenLabs درخواست رو قبول نکرد.",
-  model: "مدل Whisper دانلود یا باز نشد. اسم مدل (WHISPER_MODEL)، اینترنت و فضای دیسک رو چک کن.",
-  unknown: "مقدار STT در فایل .env درست نیست. باید local یا elevenlabs باشه.",
+  model: "مدل تشخیص گفتار دانلود یا آماده نشد. اینترنت و فضای دیسک رو چک کن و دوباره امتحان کن؛ دانلود از همون‌جا که قطع شده ادامه پیدا می‌کنه.",
 };
 function sttError(tail: string): UserError | null {
   const m = /^stt-error: (\w+) \|(.*)$/m.exec(tail);
@@ -95,8 +85,12 @@ export function makeJobs(db: Db, log: (m: string) => void) {
       v = await prepareSource(v);
       await set(videoId, { stage: "تحلیل صدا و تصویر", progress: 5 });
       const out = path.join(vdir(videoId), "analysis");
-      const r = await runEngine(["analyze", abs(v.sourcePath), "-o", abs(out), "--stt", STT], (line) => {
+      const r = await runEngine(["analyze", abs(v.sourcePath), "-o", abs(out)], (line) => {
+        const dl = /^stt-model (\d+) (\d+)/.exec(line.trim());
+        if (dl) void set(videoId, { stage: "دانلود مدل تشخیص گفتار (فقط بار اول)", progress: Math.min(99, Math.round((Number(dl[1]) / Number(dl[2])) * 100)) });
+        if (line.startsWith("stt-model convert")) void set(videoId, { stage: "آماده کردن مدل تشخیص گفتار (فقط بار اول)", progress: 15 });
         if (line.includes("audio:")) void set(videoId, { stage: "تبدیل صدا به متن", progress: 15 });
+        if (line.includes("transcribing")) void set(videoId, { stage: "تبدیل صدا به متن", progress: 20 });
         if (line.includes("speech:")) void set(videoId, { stage: "تحلیل تصویر", progress: 45 });
         if (line.includes("vision:")) void set(videoId, { stage: "ذخیره‌ی نتایج", progress: 90 });
       });
@@ -104,7 +98,7 @@ export function makeJobs(db: Db, log: (m: string) => void) {
       const A = JSON.parse(fs.readFileSync(abs(path.join(out, "analysis.json")), "utf8"));
       if (A.info.duration > MAX_SECONDS) throw new UserError(`ویدیو ${Math.round(A.info.duration)} ثانیه‌ست؛ حداکثر ${MAX_SECONDS} ثانیه مجازه.`);
       const segments: TranscriptSegment[] = A.transcript.segments;
-      const engine: string = A.transcript.engine ?? STT;
+      const engine: string = A.transcript.engine;
       await db.insert(transcripts).values({ videoId, engine, segments, confirmed: false })
         .onConflictDoUpdate({ target: transcripts.videoId, set: { engine, segments, confirmed: false, updatedAt: new Date() } });
       await db.update(videos).set({

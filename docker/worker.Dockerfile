@@ -1,4 +1,4 @@
-# worker image: Node (job runner) + Python engine + ffmpeg + models + local image generator
+# worker image: Node (job runner) + Python engine + ffmpeg + local image generator. Big models live in storage/models, not here.
 
 # stable-diffusion.cpp command line (CPU). The source comes from PyPI (stable-diffusion-cpp-python bundles it).
 FROM node:22-bookworm AS sdcpp
@@ -13,15 +13,16 @@ RUN python3 /tmp/fetch_sdist.py stable-diffusion-cpp-python "${SDCPP_PY_VERSION}
  && cmake --build build --config Release -j "$(nproc)" --target sd-cli \
  && cp build/bin/sd-cli /usr/local/bin/sd-cli && rm -rf /tmp/sd
 
-FROM node:22-bookworm
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-pip python3-venv ffmpeg libraqm0 libfribidi0 \
+FROM node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ffmpeg libraqm0 libfribidi0 libgomp1 ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 WORKDIR /app
 COPY packages/engine /app/packages/engine
-RUN pip install --no-cache-dir "/app/packages/engine[stt-local,stt-elevenlabs]" resvg-py \
- && bash /app/packages/engine/scripts/fetch_assets.sh /opt/autoedit-assets
+RUN pip install --no-cache-dir "/app/packages/engine[stt]" resvg-py \
+ && bash /app/packages/engine/scripts/fetch_assets.sh /opt/autoedit-assets \
+ && rm -rf /root/.npm
 ENV AUTOEDIT_ASSETS=/opt/autoedit-assets
 COPY --from=sdcpp /usr/local/bin/sd-cli /usr/local/bin/sd-cli
 COPY package.json package-lock.json ./
@@ -31,7 +32,7 @@ COPY packages/director/package.json packages/director/
 COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
-RUN npm ci --no-audit --no-fund --workspace @autoreel/worker --include-workspace-root
+RUN npm ci --no-audit --no-fund --workspace @autoreel/worker --include-workspace-root && rm -rf /root/.npm
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY packages/db packages/db

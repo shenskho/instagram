@@ -7,12 +7,6 @@ import { clock } from "@/lib/format";
 import { OptionPicker } from "./OptionPicker";
 import { BriefFields } from "./BriefFields";
 
-/** «elevenlabs:scribe_v3» → «ElevenLabs»، «local:whisper-small» → «Whisper محلی (small)» */
-function engineName(engine: string): string {
-  const [who, model] = engine.split(":");
-  return who === "elevenlabs" ? "ElevenLabs" : `Whisper محلی (${(model ?? "whisper-small").replace("whisper-", "")})`;
-}
-
 /**
  * Everything the director needs before it starts: the transcript (fixed by the creator), the point of view,
  * a description when nobody speaks, and the options that must appear in the reel.
@@ -30,7 +24,7 @@ export function ReviewStep({ videoId, segments, engine, initial, onConfirmed }: 
   const [state, setState] = useState<"idle" | "saving" | "saved" | "confirming">("idle");
   const [error, setError] = useState<string | null>(null);
   const spoken = texts.some((t) => t.trim());
-  const weak = engine === "local" || engine.endsWith("whisper-small");
+  const old = !engine.startsWith("Taraneh");   // written by an engine the app no longer has
   const needsDescription = !spoken && !description.trim();
 
   const edit = (i: number, v: string) => { const t = [...texts]; t[i] = v; setTexts(t); setDirty(new Set(dirty).add(i)); setState("idle"); };
@@ -68,10 +62,9 @@ export function ReviewStep({ videoId, segments, engine, initial, onConfirmed }: 
           <>
             <p className="mt-1 max-w-[62ch] text-ink-soft">
               زیرنویس‌ها و گرافیک‌ها از روی همین متن ساخته می‌شن. هر کلمه‌ای که اشتباه شنیده شده رو درست کن.
-              {weak && " (تشخیص گفتار فعلی مدل کوچک محلیه و برای فارسی دقت پایینی داره.)"}
             </p>
             <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-faint">
-              <span>متن از: <bdi>{engineName(engine)}</bdi></span>
+              <span>{old ? "این متن رو مدل قبلی نوشته که دقت پایینی داشت." : <>متن با <bdi>Taraneh</bdi> نوشته شده.</>}</span>
               <button type="button" onClick={relisten} disabled={state === "confirming"}
                 className="font-bold underline-offset-4 hover:text-ink hover:underline disabled:opacity-50">
                 دوباره از روی صدا متن بگیر

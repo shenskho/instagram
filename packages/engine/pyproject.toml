@@ -15,8 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-stt-local = ["faster-whisper>=1.0"]
-stt-elevenlabs = ["elevenlabs>=2.86,<3"]
+stt = ["faster-whisper>=1.1"]
 
 [project.scripts]
 autoedit = "autoedit.cli:main"

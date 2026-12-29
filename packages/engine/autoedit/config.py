@@ -10,6 +10,5 @@ def asset(*parts):
 
 
 SEG_MODEL = asset("models", "selfie_segmentation.tflite")
-WHISPER_DIR = asset("models", "whisper-small")
-# Bigger models that are downloaded once at run time go here (docker: the storage volume, so they survive rebuilds).
+# Models that are downloaded once at run time go here (docker: the storage volume, so they stay out of the image).
 MODEL_CACHE = os.environ.get("AUTOEDIT_MODEL_CACHE", asset("models"))

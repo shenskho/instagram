@@ -25,7 +25,7 @@ docker run --rm -v "$PWD/examples:/data" autoedit render test2_plan.json -j 7
 
 **بدون Docker:** پیش‌نیازها Python 3.10+، ffmpeg و npm (فقط برای دانلود مدل‌ها) هستن.
 ```bash
-pip install ".[stt-local]"
+pip install ".[stt]"
 bash scripts/fetch_assets.sh ./assets   # فونت وزیرمتن، مدل جداسازی آدم، مدل گفتار
 export AUTOEDIT_ASSETS=$PWD/assets
 ```
@@ -43,10 +43,11 @@ export AUTOEDIT_ASSETS=$PWD/assets
 | `autoedit gen "بازار قدیمی تبریز" --style cartoon --out bg.png` | با تصویرساز محلی یک پس‌زمینه می‌سازه (۵۱۲×۸۹۶). سبک‌ها: photo، cinematic، cartoon، anime، threed، watercolor، oil، sketch، pixel، neon |
 | `autoedit gen-prompt "..."` | نشون می‌ده اسم فارسی محیط به چه پرامپت انگلیسی تبدیل می‌شه و کدوم کلمه‌ها شناخته نشدن |
 | `autoedit gen-status` | آماده بودن تصویرساز: `{"available": true}` یا دلیلش (`no-binary`، `no-model`) |
+| `autoedit fetch-stt-model` | مدل تشخیص گفتار رو یک بار دانلود و آماده می‌کنه |
 | `autoedit fetch-model [--dest PATH]` | مدل تصویرساز (حدود ۲ گیگ) رو با قابلیت ادامه‌ی دانلود می‌گیره |
 
 ### خروجی `analyze`
-- متن زمان‌دار. اول با تشخیص صدای انسان (Silero VAD) بررسی می‌شه کسی حرف می‌زنه یا نه. اگه حرفی نباشه، تبدیل گفتار به متن اجرا نمی‌شه. جمله‌هایی که Whisper روی سکوت یا موسیقی «از خودش می‌سازه» هم حذف می‌شن. موتور متن با `--stt local|elevenlabs|none` انتخاب می‌شه (`stt.py`). اگه تبدیل به متن شکست بخوره، خروجی کد ۳ می‌ده و خط `stt-error: CODE | detail` رو چاپ می‌کنه.
+- متن زمان‌دار با Taraneh (`stt.py`، `taraneh.py`). اول با تشخیص صدای انسان (Silero VAD) بررسی می‌شه کسی حرف می‌زنه یا نه؛ اگه حرفی نباشه، تبدیل به متن اجرا نمی‌شه. بعد فقط بخش‌های صحبت، در تکه‌های حداکثر ۲۰ ثانیه‌ای که در آروم‌ترین لحظه بریده شدن، به مدل داده می‌شن؛ مدل با همین طول آموزش دیده و روی سکوت متن اضافه می‌سازه. اگه مدل آماده نشه، خروجی کد ۳ می‌ده و خط `stt-error: CODE | detail` رو چاپ می‌کنه.
 - بخش `speech`: داشتن صدا، چند ثانیه صحبت و بازه‌های صحبت
 - مکث‌ها (ویدیوی بدون صدا هم کار می‌کنه و سکوت حساب می‌شه)
 - مسیر حرکت و فاصله‌ی گوینده
@@ -108,8 +109,7 @@ export AUTOEDIT_ASSETS=$PWD/assets
 ## مجوز دارایی‌ها
 - **فونت وزیرمتن:** OFL
 - **مدل جداسازی MediaPipe:** Apache-2.0
-- **Whisper (همه‌ی اندازه‌ها):** MIT
-- **ElevenLabs Scribe:** سرویس پولی و آنلاین. فقط SDK رسمیش (MIT) داخل پروژه‌ست.
+- **Taraneh-WMedium:** MIT (نسخه‌ی فارسی Whisper medium، ساخته‌ی Aref Farhadipour)
 - آسمان، ۹ محیط آماده، دایناسور، ذرات، افکت‌های صوتی و موسیقی همه با کد ساخته می‌شن.
 - **ایموجی‌ها:** Noto Emoji (Apache-2.0)، از بسته‌ی `@svgmoji/noto` (MIT)
 - **stable-diffusion.cpp:** MIT

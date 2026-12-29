@@ -36,13 +36,7 @@ services:
     build: { context: ., dockerfile: docker/worker.Dockerfile }
     environment:
       <<: *env
-      STT: ${STT:-local}
-      # speech-to-text through ElevenLabs Scribe (STT=elevenlabs)
-      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
-      ELEVENLABS_STT_MODEL: ${ELEVENLABS_STT_MODEL:-scribe_v3}
-      STT_KEYTERMS: ${STT_KEYTERMS:-}
-      # local Whisper size (STT=local); anything but small is downloaded once into storage/models
-      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      # models are downloaded once into storage/models, outside the image
       AUTOEDIT_MODEL_CACHE: /storage/models
       DIRECTOR: ${DIRECTOR:-rule}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

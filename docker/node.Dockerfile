@@ -8,7 +8,7 @@ COPY packages/director/package.json packages/director/
 COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund && rm -rf /root/.npm
 COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY apps ./apps

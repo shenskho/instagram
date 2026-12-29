@@ -7,7 +7,7 @@
 
 The generator is optional: without the binary or the model every call fails with a clear reason and the
 director falls back to a drawn place."""
-import hashlib, json, os, re, shutil, subprocess, sys, time, urllib.request
+import hashlib, json, os, re, shutil, subprocess, sys, time
 
 DEFAULT_MODEL_URL = "https://huggingface.co/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf"
 MODEL_NAME = "sd_turbo-f16-q8_0.gguf"
@@ -173,29 +173,11 @@ def generate(text, style, out, seed=None, w=512, h=896, steps=4, threads=None, l
 
 
 def fetch_model(dest=None, url=None, log=print):
-    """Download the model with resume (dest.part). Prints `download <bytes> <total>` lines."""
+    """Download the model with resume. Prints `download <bytes> <total>` lines."""
+    from .download import download
     dest = dest or model_path()
-    url = url or os.environ.get("IMAGEGEN_MODEL_URL") or DEFAULT_MODEL_URL
-    if os.path.exists(dest) and os.path.getsize(dest) >= MIN_MODEL_BYTES:
-        log(f"model already present: {dest}"); return dest
-    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
-    part = dest + ".part"
-    have = os.path.getsize(part) if os.path.exists(part) else 0
-    req = urllib.request.Request(url, headers={"User-Agent": "autoreel-worker", **({"Range": f"bytes={have}-"} if have else {})})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        total = int(r.headers.get("Content-Range", "/0").split("/")[-1] or 0) or (have + int(r.headers.get("Content-Length", 0)))
-        if r.status == 200 and have:   # server ignored the range: start over
-            have = 0
-        with open(part, "ab" if have else "wb") as f:
-            last = 0
-            while True:
-                buf = r.read(1 << 20)
-                if not buf: break
-                f.write(buf); have += len(buf)
-                if have - last > 50 << 20:
-                    log(f"download {have} {total}"); last = have
-    if have < MIN_MODEL_BYTES:
-        raise RuntimeError(f"download incomplete ({have} bytes)")
-    os.replace(part, dest)
+    if os.path.exists(dest) and os.path.getsize(dest) < MIN_MODEL_BYTES:
+        os.remove(dest)
+    download(url or os.environ.get("IMAGEGEN_MODEL_URL") or DEFAULT_MODEL_URL, dest, log)
     log(f"model ready: {dest}")
     return dest

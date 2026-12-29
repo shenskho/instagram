@@ -11,7 +11,7 @@ Automatic Instagram Reels editor. Persian-first UI and captions (RTL).
 - `packages/shared` types (`VideoStatus`, `StyleSettings`, `EditPlan`, `Brief`), the option catalog `EDIT_OPTIONS` in `catalog.ts` (option → params → choices, previews, `resolveTheme`), `retimeSegment`, `srcToOut`.
 - `packages/engine` Python `autoedit` (analyze / validate / render / qc / gen). Plan format: `packages/engine/docs/toolbox.md`.
   Looks + skins `looks.py`, drawn places `scenes.py`, particles/flyovers `particles.py`, graphics `motion.py` + `gfx.py`, local image generator `imagegen.py`.
-- Speech-to-text: `packages/engine/autoedit/stt.py` (`STT=elevenlabs` official SDK, or `local` Whisper sized by `WHISPER_MODEL`). Failures are `SttError` codes; their Persian text is `STT_ERRORS` in the worker's `jobs.ts`. Never fall back to another engine silently.
+- Speech-to-text: `packages/engine/autoedit/stt.py` with the local Persian model in `taraneh.py` (downloaded once into `AUTOEDIT_MODEL_CACHE`, converted to int8 without PyTorch). Taraneh writes no timestamps or punctuation and needs clips of at most 20 s without long silences. Failures are `SttError` codes; their Persian text is `STT_ERRORS` in the worker's `jobs.ts`.
 - Worker `imagegen.ts`: writes `STORAGE_DIR/capabilities.json`, downloads the generator model once, turns `gen`/`upload` scene places into files before validate.
 
 ## Rules
@@ -22,6 +22,7 @@ Automatic Instagram Reels editor. Persian-first UI and captions (RTL).
 - Every option the creator picks must appear in the plan with the details asked for; tag elements with `_opt`, `_label` (and `_auto: true` for the director's own choices) so `_usage` can show where.
 - One theme per video: `resolveTheme` (shared) decides `look` / `skin`; the director's own transitions come from `SKIN_TRANSITIONS`. Don't add a graphic style that ignores the skin.
 - Adding an option: add it to `EDIT_OPTIONS` (with `preview` names), a placer in `PlanBuilder`, the engine element/effect, a window in `previews.ts`, then render its previews with `--only`.
+- Remove what a change replaces (code, dependencies, settings, models, docs) in the same change, and keep the Docker images small: big models are downloaded into `storage/models`, never baked into an image.
 - Keep UI copy in Persian, plain and active; the caption-yellow highlight (`.cap`) marks the active item only.
 
 ## Commands
