@@ -14,6 +14,24 @@ const vdir = (id: string) => path.join("videos", id);
 
 class UserError extends Error {}
 
+/** What to tell the creator when speech-to-text fails (codes come from autoedit/stt.py). */
+const STT_ERRORS: Record<string, string> = {
+  no_key: "کلید ElevenLabs تنظیم نشده. مقدار ELEVENLABS_API_KEY رو در فایل .env بذار و برنامه رو دوباره بالا بیار.",
+  bad_key: "ElevenLabs این کلید رو قبول نکرد. کلید و دسترسی Speech to Text اون رو در حساب ElevenLabs چک کن.",
+  quota: "اعتبار حساب ElevenLabs تموم شده.",
+  region: "ElevenLabs به این اتصال سرویس نمی‌ده. این سرویس در بعضی کشورها، از جمله ایران، ارائه نمی‌شه.",
+  busy: "ElevenLabs الان شلوغه یا درخواست‌ها زیاد بوده. چند دقیقه‌ی دیگه دوباره امتحان کن.",
+  server: "سرور ElevenLabs جواب نداد. چند دقیقه‌ی دیگه دوباره امتحان کن.",
+  network: "ارتباط با ElevenLabs برقرار نشد. اینترنت رو چک کن.",
+  refused: "ElevenLabs درخواست رو قبول نکرد.",
+  model: "مدل Whisper دانلود یا باز نشد. اسم مدل (WHISPER_MODEL)، اینترنت و فضای دیسک رو چک کن.",
+  unknown: "مقدار STT در فایل .env درست نیست. باید local یا elevenlabs باشه.",
+};
+function sttError(tail: string): UserError | null {
+  const m = /^stt-error: (\w+) \|(.*)$/m.exec(tail);
+  return m ? new UserError([STT_ERRORS[m[1]] ?? "تبدیل صدا به متن انجام نشد.", m[2].trim()].filter(Boolean).join("\n\n")) : null;
+}
+
 export function makeJobs(db: Db, log: (m: string) => void) {
   const imagegen = setupImagegen(STORAGE, log);
   // Drizzle queries only run when awaited, and progress updates are fired without awaiting from engine output.
@@ -78,16 +96,17 @@ export function makeJobs(db: Db, log: (m: string) => void) {
       await set(videoId, { stage: "تحلیل صدا و تصویر", progress: 5 });
       const out = path.join(vdir(videoId), "analysis");
       const r = await runEngine(["analyze", abs(v.sourcePath), "-o", abs(out), "--stt", STT], (line) => {
-        if (line.includes("audio:")) void set(videoId, { stage: "تشخیص مکث‌ها انجام شد", progress: 15 });
-        if (line.includes("vision:")) void set(videoId, { stage: "تشخیص گفتار", progress: 45 });
-        if (line.includes("speech:")) void set(videoId, { stage: "ذخیره‌ی نتایج", progress: 90 });
+        if (line.includes("audio:")) void set(videoId, { stage: "تبدیل صدا به متن", progress: 15 });
+        if (line.includes("speech:")) void set(videoId, { stage: "تحلیل تصویر", progress: 45 });
+        if (line.includes("vision:")) void set(videoId, { stage: "ذخیره‌ی نتایج", progress: 90 });
       });
-      if (r.code !== 0) throw new Error(`analysis failed:\n${r.tail}`);
+      if (r.code !== 0) throw sttError(r.tail) ?? new Error(`analysis failed:\n${r.tail}`);
       const A = JSON.parse(fs.readFileSync(abs(path.join(out, "analysis.json")), "utf8"));
       if (A.info.duration > MAX_SECONDS) throw new UserError(`ویدیو ${Math.round(A.info.duration)} ثانیه‌ست؛ حداکثر ${MAX_SECONDS} ثانیه مجازه.`);
       const segments: TranscriptSegment[] = A.transcript.segments;
-      await db.insert(transcripts).values({ videoId, engine: A.transcript.engine ?? STT, segments, confirmed: false })
-        .onConflictDoUpdate({ target: transcripts.videoId, set: { segments, confirmed: false, updatedAt: new Date() } });
+      const engine: string = A.transcript.engine ?? STT;
+      await db.insert(transcripts).values({ videoId, engine, segments, confirmed: false })
+        .onConflictDoUpdate({ target: transcripts.videoId, set: { engine, segments, confirmed: false, updatedAt: new Date() } });
       await db.update(videos).set({
         duration: A.info.duration, width: A.info.width, height: A.info.height,
         analysis: { camera: A.camera, pauses: A.pauses.length, keyframes: A.keyframes.length, contact: path.join(out, "contact.jpg"), speech: A.speech?.seconds ?? null },

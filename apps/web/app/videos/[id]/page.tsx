@@ -81,7 +81,7 @@ export default function VideoPage() {
           {v.status === "failed" && (
             <div className="mt-6 rounded-2xl border border-danger/30 bg-danger/5 p-5" role="alert">
               <p className="font-black text-danger">این مرحله انجام نشد</p>
-              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-sm text-ink-soft" dir="ltr">{v.error}</pre>
+              <ErrorText text={v.error ?? ""} />
               <button onClick={retry} className="mt-3 rounded-[10px] bg-ink px-4 py-2.5 font-black text-white hover:bg-violet-deep">دوباره امتحان کن</button>
             </div>
           )}
@@ -102,5 +102,18 @@ export default function VideoPage() {
         </section>
       </div>
     </Shell>
+  );
+}
+
+/** A Persian explanation reads as normal text; the technical part after the blank line stays left-to-right. */
+function ErrorText({ text }: { text: string }) {
+  const [first, ...rest] = text.split("\n\n");
+  const persian = /[\u0600-\u06FF]/.test(first);
+  const technical = persian ? rest.join("\n\n") : text;
+  return (
+    <>
+      {persian && <p className="mt-2 max-w-[62ch] text-ink-soft">{first}</p>}
+      {technical && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-sm text-ink-faint" dir="ltr">{technical}</pre>}
+    </>
   );
 }

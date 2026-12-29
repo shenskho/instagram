@@ -11,6 +11,7 @@ Automatic Instagram Reels editor. Persian-first UI and captions (RTL).
 - `packages/shared` types (`VideoStatus`, `StyleSettings`, `EditPlan`, `Brief`), the option catalog `EDIT_OPTIONS` in `catalog.ts` (option → params → choices, previews, `resolveTheme`), `retimeSegment`, `srcToOut`.
 - `packages/engine` Python `autoedit` (analyze / validate / render / qc / gen). Plan format: `packages/engine/docs/toolbox.md`.
   Looks + skins `looks.py`, drawn places `scenes.py`, particles/flyovers `particles.py`, graphics `motion.py` + `gfx.py`, local image generator `imagegen.py`.
+- Speech-to-text: `packages/engine/autoedit/stt.py` (`STT=elevenlabs` official SDK, or `local` Whisper sized by `WHISPER_MODEL`). Failures are `SttError` codes; their Persian text is `STT_ERRORS` in the worker's `jobs.ts`. Never fall back to another engine silently.
 - Worker `imagegen.ts`: writes `STORAGE_DIR/capabilities.json`, downloads the generator model once, turns `gen`/`upload` scene places into files before validate.
 
 ## Rules
